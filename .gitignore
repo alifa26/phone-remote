@@ -1,0 +1,11 @@
+# Built files
+*.exe
+*.apk
+*.idsig
+android/out/
+
+# Signing keys and passwords
+*.jks
+*.keystore
+*.p12
+.env

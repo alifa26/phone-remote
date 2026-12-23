@@ -1,0 +1,76 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Phone Remote</title>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="icon" href="/icon.png">
+<style>
+:root { color-scheme:light dark; --bg:light-dark(#f6f7f8,#101214); --card:light-dark(#fff,#1b1e22); --text:light-dark(#16181b,#eceef0); --dim:light-dark(#5b636c,#9aa1a9); --line:light-dark(#dfe2e6,#2d3238); --on:light-dark(#1b7f4f,#4cc38a); }
+* { box-sizing:border-box; margin:0; }
+body { background:var(--bg); color:var(--text); font:16px/1.5 "Segoe UI",system-ui,sans-serif; min-height:100vh; display:grid; place-items:center; padding:32px 20px; }
+main { width:100%; max-width:720px; }
+h1 { font-size:28px; font-weight:600; line-height:1.2; margin-bottom:24px; }
+.pair { display:flex; gap:32px; align-items:center; flex-wrap:wrap; }
+#qr { width:232px; height:232px; background:#fff; border-radius:12px; padding:6px; image-rendering:pixelated; }
+.pair > div { flex:1; min-width:260px; }
+ol { padding-left:20px; } li { margin-bottom:10px; }
+#url { font-weight:600; user-select:all; white-space:nowrap; }
+#state { margin-top:16px; font-weight:600; } #state.on { color:var(--on); }
+section { margin-top:32px; border-top:1px solid var(--line); }
+.opt { display:flex; justify-content:space-between; align-items:center; gap:24px; padding:16px 0; border-bottom:1px solid var(--line); }
+#off { margin-top:12px; }
+#ver { color:var(--dim); font-size:14px; padding-top:16px; }
+.opt p { color:var(--dim); font-size:14px; }
+button { font:inherit; color:var(--text); background:var(--card); border:1px solid var(--line); border-radius:8px; padding:8px 16px; white-space:nowrap; cursor:pointer; }
+button:hover { border-color:var(--dim); }
+input { width:22px; height:22px; accent-color:var(--on); flex:none; cursor:pointer; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Connect your phone</h1>
+  <div class="pair">
+    <img id="qr" src="/pc/qr.png" alt="QR code with this PC's address">
+    <div>
+      <ol>
+        <li>Put the phone on the same Wi-Fi or network as this PC.</li>
+        <li>Scan the code with the phone's camera, or open <span id="url"></span></li>
+        <li>To install the app, tap the menu button there, then “Get the Android app”.</li>
+      </ol>
+      <p id="state" role="status">Waiting for a phone</p>
+      <button id="off" hidden>Disconnect the phone</button>
+    </div>
+  </div>
+  <section>
+    <label class="opt"><span>Start with Windows<p>Ready in the background every time you sign in.</p></span><input id="auto" type="checkbox"></label>
+    <div class="opt"><span>Phone can't connect?<p id="help">Let Phone Remote through Windows Firewall for your local network.</p></span><button id="fw">Allow in firewall</button></div>
+    <p id="ver"></p>
+  </section>
+</main>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const post = a => fetch('/pc/' + a, { method: 'POST', headers: { 'X-Phone-Remote': '1' } });
+let shown = '';
+async function refresh() {
+  try {
+    const s = await (await fetch('/pc/status')).json(), [first, ...rest] = s.addresses;
+    $('url').textContent = first ? `http://${first}:${s.port}` : 'the address shown once this PC is on a network';
+    if (shown !== (first || '')) { shown = first || ''; $('qr').src = '/pc/qr.png?' + Date.now(); }
+    $('qr').hidden = !first;
+    $('help').textContent = 'Let Phone Remote through Windows Firewall for your local network.' + (rest.length ? ' This PC also has: ' + rest.map(a => `http://${a}:${s.port}`).join(', ') : '');
+    $('ver').textContent = 'Version ' + s.version;
+    $('auto').checked = s.autostart;
+    $('state').textContent = s.phones ? 'Phone connected' : 'Waiting for a phone';
+    $('off').hidden = !s.phones;
+    $('state').className = s.phones ? 'on' : '';
+  } catch { $('state').textContent = 'Phone Remote is not running. Open it again.'; $('state').className = ''; $('off').hidden = true; }
+}
+$('auto').onchange = async e => { await post(e.target.checked ? 'autostart-on' : 'autostart-off'); refresh(); };
+$('off').onclick = async () => { await post('disconnect'); setTimeout(refresh, 400); };
+$('fw').onclick = () => post('firewall');
+refresh(); setInterval(refresh, 2000);
+</script>
+</body>
+</html>

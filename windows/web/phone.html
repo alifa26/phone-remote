@@ -1,0 +1,562 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Phone Remote</title>
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover,interactive-widget=resizes-content">
+<meta name="theme-color" content="#101214">
+<link rel="icon" href="/icon.png">
+<link rel="manifest" href="/manifest.json">
+<style>
+:root { --bg:#101214; --panel:#1b1e22; --key:#282c32; --press:#3a4049; --text:#eceef0; --dim:#9aa1a9; --on:#4cc38a; }
+* { box-sizing:border-box; margin:0; -webkit-tap-highlight-color:transparent; }
+html,body { height:100%; background:var(--bg); color:var(--text); font:15px/1.4 system-ui,Roboto,sans-serif; overflow:hidden; overscroll-behavior:none; user-select:none; -webkit-user-select:none; }
+#app { position:fixed; top:0; left:0; right:0; height:100%; display:flex; flex-direction:column; padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+#pad { flex:1; min-height:0; position:relative; touch-action:none; overflow:hidden; }
+#screen { position:absolute; top:0; left:0; width:100%; height:100%; }
+#hint { position:absolute; left:24px; right:24px; bottom:20px; color:var(--dim); font-size:13px; text-align:center; pointer-events:none; transition:opacity .4s; }
+#hint.gone { opacity:0; }
+#status { position:absolute; top:12px; left:50%; transform:translateX(-50%); width:max-content; max-width:calc(100% - 32px); background:var(--panel); border-radius:10px; padding:8px 14px; font-size:14px; text-align:center; pointer-events:none; }
+button { font:inherit; color:inherit; background:var(--key); border:0; border-radius:10px; min-height:46px; padding:0 14px; touch-action:manipulation; }
+#zoomin, #zoomout { font-size:24px; }
+#zoomfit { padding:0; }
+#strip { position:absolute; right:0; bottom:24px; height:150px; width:40px; display:grid; place-items:center; background:rgba(27,30,34,.6); border-radius:12px 0 0 12px; touch-action:none; }
+#strip.down { background:var(--press); }
+#other { position:absolute; top:10px; right:10px; min-height:44px; font-size:14px; }
+button:active, button.down { background:var(--press); }
+button.on { background:var(--on); color:#08130d; }
+.row { display:flex; gap:6px; padding:6px 8px; background:var(--panel); }
+#mouse button { flex:1; min-width:0; }
+#mouse .icon { flex:0 0 50px; padding:0; display:grid; place-items:center; }
+#mouse { padding-bottom:8px; }
+svg { width:24px; height:24px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+#keys { overflow-x:auto; scrollbar-width:none; padding-bottom:0; touch-action:pan-x; }
+#keys::-webkit-scrollbar { display:none; }
+#keys button { flex:0 0 auto; min-width:46px; min-height:42px; touch-action:pan-x; }
+#more { background:var(--panel); padding:12px 12px 4px; overflow-y:auto; max-height:62%; touch-action:pan-y; }
+#more h2 { font-size:13px; font-weight:500; color:var(--dim); margin:0 0 6px 2px; }
+.grid { display:grid; grid-template-columns:repeat(auto-fill,minmax(98px,1fr)); gap:6px; margin-bottom:14px; }
+.grid button { padding:0 6px; font-size:14px; touch-action:pan-y; }
+.grid.small { grid-template-columns:repeat(auto-fill,minmax(50px,1fr)); }
+label.set { display:flex; align-items:center; justify-content:space-between; gap:16px; min-height:46px; padding:0 2px; }
+input[type=range] { width:55%; accent-color:var(--on); }
+input[type=checkbox] { width:22px; height:22px; accent-color:var(--on); }
+select { font:inherit; color:inherit; background:var(--key); border:0; border-radius:8px; padding:10px; }
+a { color:var(--on); display:inline-block; padding:12px 2px; }
+#disconnect { width:100%; margin-bottom:14px; }
+#offpage { position:fixed; top:0; left:0; width:100%; height:100%; z-index:2; background:var(--bg); display:flex; flex-direction:column; align-items:center; justify-content:center; gap:24px; padding:32px; text-align:center; font-size:18px; }
+#connect { min-width:200px; min-height:52px; background:var(--on); color:#08130d; }
+#ver { color:var(--dim); font-size:13px; padding:8px 2px; }
+#type { position:absolute; left:0; bottom:0; width:1px; height:1px; opacity:0; border:0; padding:0; font-size:16px; resize:none; }
+[hidden] { display:none !important; }
+@media (orientation:landscape) and (max-height:520px) { button { min-height:40px; } #keys button { min-height:38px; } .row { padding-top:4px; } #mouse { padding-bottom:4px; } }
+</style>
+</head>
+<body>
+<div id="offpage" hidden><p id="offtext"></p><button id="connect">Connect</button></div>
+<div id="app">
+  <div id="pad">
+    <canvas id="screen"></canvas>
+    <div id="hint"></div>
+    <div id="status" role="status">Connecting…</div>
+    <div id="strip" aria-hidden="true" hidden><svg viewBox="0 0 24 24"><path d="M8 8l4-4 4 4M12 4v16M8 16l4 4 4-4"/></svg></div>
+    <button id="other" aria-label="Show the next screen" hidden></button>
+    <textarea id="type" aria-label="Type on the PC" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false" tabindex="-1"></textarea>
+  </div>
+  <div id="more" hidden>
+    <button id="disconnect">Disconnect</button>
+    <h2>Shortcuts</h2>
+    <div class="grid" id="shortcuts"></div>
+    <h2>Sound</h2>
+    <div class="grid" id="sound"></div>
+    <h2>Function keys</h2>
+    <div class="grid small" id="fkeys"></div>
+    <h2>Settings</h2>
+    <label class="set">Pointer speed <input id="speed" type="range" min="0.5" max="4" step="0.1"></label>
+    <label class="set">Show PC screen <input id="view" type="checkbox"></label>
+    <label class="set">Picture <select id="width"><option value="960">Fast</option><option value="1280">Balanced</option><option value="1920">Sharp</option></select></label>
+    <label class="set" id="fullrow">Full screen <input id="full" type="checkbox"></label>
+    <p id="ver"></p>
+    <a id="apk" href="/phone-remote.apk">Get the Android app</a>
+  </div>
+  <div class="row" id="keys" hidden></div>
+  <div class="row" id="mouse">
+    <button data-b="left" class="padonly">Left</button>
+    <button data-b="right" class="padonly">Right</button>
+    <button id="zoomout" class="directonly" aria-label="Zoom out">−</button>
+    <button id="zoomfit" class="directonly" aria-label="Show the whole screen">100%</button>
+    <button id="zoomin" class="directonly" aria-label="Zoom in">+</button>
+    <button class="icon" id="mode"></button>
+    <button class="icon" id="kb" aria-label="Keyboard"><svg viewBox="0 0 24 24"><rect x="2.5" y="6" width="19" height="12" rx="2"/><path d="M6.5 10h.01M10 10h.01M14 10h.01M17.5 10h.01M8 14h8"/></svg></button>
+    <button class="icon" id="menu" aria-label="More"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></svg></button>
+  </div>
+</div>
+<script>
+'use strict';
+const $ = id => document.getElementById(id);
+const inApp = !!window.PhoneApp;
+
+// ---- settings, remembered on the phone ----
+const saved = (() => { try { return JSON.parse(localStorage.remote || '{}'); } catch { return {}; } })();
+const settings = Object.assign({ speed: 1.6, view: true, width: 1280, direct: true }, saved);
+const save = () => { try { localStorage.remote = JSON.stringify(settings); } catch {} };
+
+// ---- connection ----
+let ws, retry, retryDelay = 300, lostAt = Date.now(), connected = false, blocked = false;
+let off = false; // disconnected on purpose: stay that way until Connect is tapped
+function send(m) { if (connected) ws.send(JSON.stringify(m)); }
+
+function connect() {
+  clearTimeout(retry);
+  if (off || document.hidden || (ws && ws.readyState < 2)) return;
+  const s = ws = new WebSocket(`ws://${location.host}/ws`);
+  s.binaryType = 'blob';
+  let shown = Promise.resolve(); // frames build on each other, so show them in order
+  const giveUp = setTimeout(() => s.close(), 4000);
+  s.onopen = () => { clearTimeout(giveUp); connected = true; retryDelay = 300; sendView(); };
+  s.onmessage = e => typeof e.data === 'string' ? note(JSON.parse(e.data)) : shown = shown.then(() => frame(s, e.data));
+  s.onclose = e => {
+    clearTimeout(giveUp);
+    if (ws !== s) return;
+    if (e.code === 4001) setOff(true, 'Disconnected from the PC side.');
+    if (connected) lostAt = Date.now();
+    connected = false; ws = null; showStatus();
+    if (off || document.hidden) return;
+    if (inApp && Date.now() - lostAt > 6000) { PhoneApp.lost(); lostAt = Date.now(); } // look for the PC again
+    retry = setTimeout(connect, retryDelay);
+    retryDelay = Math.min(retryDelay * 1.6, 3000);
+  };
+}
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) { if (ws) ws.close(); } else { lostAt = Date.now(); retryDelay = 300; connect(); }
+});
+addEventListener('online', connect);
+function setOff(on, why) {
+  off = on;
+  $('offpage').hidden = !on;
+  $('offtext').textContent = why || '';
+  if (inApp && PhoneApp.awake) PhoneApp.awake(!on); // let the phone's screen turn off
+  if (!on) { lostAt = Date.now(); retryDelay = 300; connect(); return; }
+  setTyping(false); takeMods();
+  $('more').hidden = true; $('menu').classList.remove('on');
+  if (ws) ws.close();
+}
+$('disconnect').onclick = () => setOff(true, 'Disconnected.');
+$('connect').onclick = () => setOff(false);
+
+let statusTimer;
+function showStatus(text) {
+  clearTimeout(statusTimer);
+  const t = !connected ? 'Connecting to your PC…' : blocked ? 'The PC is locked or showing an admin prompt. Answer it on the PC.' : text || '';
+  $('status').textContent = t;
+  $('status').hidden = !t;
+  if (connected && !blocked && t) statusTimer = setTimeout(() => $('status').hidden = true, 1800);
+}
+function note(m) {
+  if (m.t === 'hi') { blocked = m.blocked; $('ver').textContent = 'Version ' + m.version; showStatus('Connected to ' + m.pc); }
+  if (m.t === 'blocked') { blocked = m.on; showStatus(); }
+}
+let sharp = false; // zoomed in: ask for more detail
+function sendView() { send({ t: 'view', on: settings.view, w: sharp && settings.width > 960 ? 1920 : settings.width }); }
+
+// ---- PC screen ----
+const pad = $('pad'), canvas = $('screen'), ctx = canvas.getContext('2d', { alpha: false });
+const picture = document.createElement('canvas'), pctx = picture.getContext('2d', { alpha: false });
+let hasPicture = false, cur = { x: 0, y: 0 }, desk = { w: 1920, h: 1080 }, drawQueued = false, screen = 0;
+let zoom = 1, pan = { x: 0, y: 0 }; // pan: where the picture's corner is, used for direct touch
+let ghost = null, ghostTimer; // where the pointer is about to be, shown before the PC answers
+
+// The format is described in encode.go.
+async function frame(s, blob) {
+  try {
+    const b = await blob.arrayBuffer(), v = new DataView(b), u = i => v.getUint16(i, true);
+    const parts = [];
+    for (let i = u(12), at = 18; i > 0; i--) {
+      const size = v.getUint32(at + 8, true);
+      parts.push([createImageBitmap(new Blob([new Uint8Array(b, at + 12, size)], { type: 'image/jpeg' })), u(at), u(at + 2)]);
+      at += 12 + size;
+    }
+    const images = await Promise.all(parts.map(p => p[0]));
+    if (ws === s && settings.view) {
+      if (picture.width !== u(8) || picture.height !== u(10)) { picture.width = u(8); picture.height = u(10); }
+      images.forEach((img, i) => pctx.drawImage(img, parts[i][1], parts[i][2]));
+      cur = { x: u(0), y: u(2) };
+      desk = { w: u(4), h: u(6) };
+      if (screen !== u(14)) { screen = u(14); ghost = null; }
+      $('other').hidden = u(16) < 2;
+      $('other').textContent = `Screen ${screen + 1} of ${u(16)}`;
+      if (!hasPicture) { hasPicture = true; zoomChanged(); }
+      draw();
+    }
+    images.forEach(i => i.close());
+  } catch (e) { console.log('frame', e); }
+  finally { if (s.readyState === 1) s.send('{"t":"ok"}'); }
+}
+function setGhost(x, y) {
+  ghost = { x: Math.min(desk.w - 1, Math.max(0, x)), y: Math.min(desk.h - 1, Math.max(0, y)) };
+  clearTimeout(ghostTimer);
+  ghostTimer = setTimeout(() => { if (touch && settings.direct) return; ghost = null; draw(); }, 250);
+  draw();
+}
+
+// layout says where the picture is on the pad: its corner, and the size of one PC pixel.
+function layout() {
+  const w = pad.clientWidth, h = pad.clientHeight, k = Math.min(w / desk.w, h / desk.h) * zoom, c = ghost || cur;
+  const place = (size, view, follow, p) => size <= view ? (view - size) / 2 : Math.min(0, Math.max(view - size, settings.direct ? p : view / 2 - follow * k));
+  return { k, x: place(desk.w * k, w, c.x, pan.x), y: place(desk.h * k, h, c.y, pan.y) };
+}
+// zoomAt changes the zoom and keeps PC spot (gx, gy) under pad spot (x, y).
+function zoomAt(z, x, y, gx, gy) {
+  zoom = Math.min(8, Math.max(1, z));
+  const k = Math.min(pad.clientWidth / desk.w, pad.clientHeight / desk.h) * zoom;
+  pan = { x: x - gx * k, y: y - gy * k };
+  const l = layout();
+  pan = { x: l.x, y: l.y }; // stop at the picture's edges
+  zoomChanged();
+  draw();
+}
+let sharpTimer;
+function zoomChanged() {
+  $('zoomfit').textContent = Math.round(zoom * 100) + '%';
+  $('strip').hidden = !(settings.direct && zoom > 1 && hasPicture);
+  clearTimeout(sharpTimer);
+  sharpTimer = setTimeout(() => { const s = zoom > 1.2; if (s !== sharp) { sharp = s; sendView(); } }, 250);
+}
+let zoomRun = 0;
+function zoomTo(target) { // glide there around the middle of the pad, or the pointer when it is in view
+  const run = ++zoomRun, from = zoom, start = performance.now(), l = layout();
+  let x = l.x + cur.x * l.k, y = l.y + cur.y * l.k;
+  if (x < 0 || y < 0 || x > pad.clientWidth || y > pad.clientHeight) { x = pad.clientWidth / 2; y = pad.clientHeight / 2; }
+  const gx = Math.min(desk.w, Math.max(0, (x - l.x) / l.k)), gy = Math.min(desk.h, Math.max(0, (y - l.y) / l.k));
+  target = Math.min(8, Math.max(1, target));
+  (function step() {
+    if (run !== zoomRun) return;
+    const p = Math.min(1, (performance.now() - start) / 180), z = from * Math.pow(target / from, 1 - (1 - p) * (1 - p));
+    zoomAt(p === 1 ? target : z, x, y, gx, gy);
+    if (p < 1) requestAnimationFrame(step);
+  })();
+}
+function draw() {
+  if (drawQueued) return;
+  drawQueued = true;
+  requestAnimationFrame(() => {
+    drawQueued = false;
+    const d = devicePixelRatio || 1, cw = Math.round(pad.clientWidth * d), ch = Math.round(pad.clientHeight * d);
+    if (canvas.width !== cw || canvas.height !== ch) { canvas.width = cw; canvas.height = ch; }
+    ctx.fillStyle = '#101214';
+    ctx.fillRect(0, 0, cw, ch);
+    if (!hasPicture) return;
+    const { k, x, y } = layout(), c = ghost || cur;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(picture, x * d, y * d, desk.w * k * d, desk.h * k * d);
+    if (ghost || k < 0.55) { // the PC's pointer is tiny at this size, so ring it
+      ctx.beginPath();
+      ctx.arc((x + c.x * k) * d, (y + c.y * k) * d, 9 * d, 0, 7);
+      ctx.lineWidth = 4 * d; ctx.strokeStyle = 'rgba(0,0,0,.45)'; ctx.stroke();
+      ctx.lineWidth = 2 * d; ctx.strokeStyle = '#4cc38a'; ctx.stroke();
+    }
+  });
+}
+new ResizeObserver(draw).observe(pad);
+
+// ---- touch ----
+// Direct: the pointer goes where the finger is, like a touch screen.
+// Touchpad: the finger pushes the pointer from wherever it is.
+let touch = null, lastTap = null, moveX = 0, moveY = 0, scrollX = 0, scrollY = 0, spot = null, flushQueued = false;
+function flush() {
+  if (flushQueued) return;
+  flushQueued = true;
+  requestAnimationFrame(flushNow);
+}
+function flushNow() {
+  flushQueued = false;
+  if (spot) send({ t: 'at', n: spot.n, x: spot.x, y: spot.y });
+  if (moveX || moveY) send({ t: 'move', x: moveX, y: moveY });
+  if (scrollX || scrollY) send({ t: 'scroll', x: scrollX, y: scrollY });
+  moveX = moveY = scrollX = scrollY = 0; spot = null;
+}
+const buzz = ms => { try { navigator.vibrate && navigator.vibrate(ms); } catch {} };
+const direct = () => settings.direct && hasPicture; // without a picture there is nothing to touch
+function pointTo(x, y) { // a place on the pad
+  const r = pad.getBoundingClientRect(), l = layout();
+  setGhost((x - r.left - l.x) / l.k, (y - r.top - l.y) / l.k);
+  spot = { n: screen, x: ghost.x, y: ghost.y };
+  flush();
+}
+function push(dx, dy) {
+  moveX += dx; moveY += dy;
+  const from = ghost || cur;
+  setGhost(from.x + dx, from.y + dy);
+  flush();
+}
+const middle = t => ({ x: (t[0].clientX + t[1].clientX) / 2, y: (t[0].clientY + t[1].clientY) / 2, d: Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY) });
+
+pad.addEventListener('touchstart', e => {
+  e.preventDefault();
+  $('more').hidden = true; $('menu').classList.remove('on');
+  $('hint').classList.add('gone');
+  const t = e.targetTouches, now = performance.now();
+  if (!touch) {
+    const x = t[0].clientX, y = t[0].clientY;
+    touch = { start: now, fingers: 1, moved: 0, mode: 'point', x, y, at: now, fromX: x, fromY: y };
+    if (direct()) {
+      // Fingers are not exact: a quick second tap nearby is a double-click on the same spot.
+      const again = lastTap && now - lastTap.at < 400 && Math.hypot(x - lastTap.x, y - lastTap.y) < 28;
+      if (again) { touch.fromX = lastTap.x; touch.fromY = lastTap.y; }
+      // Wait a moment: a second finger means zoom or scroll, which should not move the pointer yet.
+      touch.aim = setTimeout(aim, 60);
+    }
+    touch.hold = setTimeout(() => {
+      if (touch && touch.mode === 'point' && touch.fingers === 1 && touch.moved < 8) { touch.mode = 'held'; touch.moved = 0; buzz(25); }
+    }, 420);
+  }
+  touch.fingers = Math.max(touch.fingers, t.length);
+  if (t.length === 2 && touch.mode !== 'drag') {
+    clearTimeout(touch.hold); clearTimeout(touch.aim);
+    zoomRun++; // stop a glide
+    if (touch.mode !== 'zoom') touch.mode = 'two';
+    grip(t);
+  }
+}, { passive: false });
+
+function aim() { // put the pointer under the finger, once
+  if (!touch || !touch.aim) return;
+  clearTimeout(touch.aim); touch.aim = 0;
+  pointTo(touch.fromX, touch.fromY);
+}
+const center = t => t.length > 1 ? middle(t) : { x: t[0].clientX, y: t[0].clientY, d: 0 };
+function grip(t) { // remember which spot of the PC screen the fingers are on
+  const m = center(t), l = layout(), r = pad.getBoundingClientRect();
+  Object.assign(touch, { from: m, last: m, zoom, count: t.length, gx: (m.x - r.left - l.x) / l.k, gy: (m.y - r.top - l.y) / l.k });
+}
+
+pad.addEventListener('touchmove', e => {
+  e.preventDefault();
+  if (!touch) return;
+  const t = e.targetTouches, now = performance.now();
+  if (touch.mode === 'point' || touch.mode === 'held' || touch.mode === 'drag') {
+    const x = t[0].clientX, y = t[0].clientY, dx = x - touch.x, dy = y - touch.y, dist = Math.hypot(dx, dy);
+    const v = dist / Math.max(4, now - touch.at); // faster fingers travel further
+    touch.x = x; touch.y = y; touch.at = now;
+    touch.moved = direct() ? Math.max(touch.moved, Math.hypot(x - touch.fromX, y - touch.fromY)) : touch.moved + dist;
+    if (touch.mode === 'held' && touch.moved > 6) { // held, then moved: drag from where it was held
+      aim();
+      flushNow();
+      touch.mode = 'drag';
+      send({ t: 'button', b: 'left', d: true });
+    }
+    if (direct()) {
+      if (touch.moved > 8 || touch.mode === 'drag') { clearTimeout(touch.aim); touch.aim = 0; pointTo(x, y); edgePan(); }
+    } else if (touch.moved > 3 && touch.mode !== 'held') {
+      const f = settings.speed * (0.6 + Math.min(2.6, v * 1.3)) / Math.sqrt(zoom);
+      push(dx * f, dy * f);
+    }
+  } else if (touch.mode === 'zoom') {
+    // Works with one finger left down too: the picture stays stuck to the fingers.
+    const n = Math.min(2, t.length);
+    if (touch.count !== n) grip(t);
+    const m = center(t), r = pad.getBoundingClientRect();
+    zoomAt(n > 1 ? touch.zoom * m.d / touch.from.d : zoom, m.x - r.left, m.y - r.top, touch.gx, touch.gy);
+  } else if (t.length === 2) {
+    const m = middle(t), spread = Math.abs(m.d - touch.from.d), slide = Math.hypot(m.x - touch.from.x, m.y - touch.from.y);
+    if (touch.mode === 'two') {
+      if (direct() && zoom > 1) { if (spread > 6 || slide > 6) touch.mode = 'zoom'; } // zoomed in: move the picture around
+      else if (spread > 14 && spread > slide * 0.8) touch.mode = 'zoom';
+      else if (slide > 10) { aim2(); touch.mode = 'scroll'; }
+      if (touch.mode === 'zoom') grip(t); // start from here, without a jump
+    }
+    if (touch.mode === 'scroll') { scrollY += (m.y - touch.last.y) * 4; scrollX -= (m.x - touch.last.x) * 4; flush(); }
+    touch.last = m;
+  }
+}, { passive: false });
+function aim2() { if (direct()) pointTo(touch.fromX, touch.fromY); } // scroll or right-click what is under the finger
+
+// When zoomed in, a finger near the edge slides the picture along.
+let panning = false;
+function edgePan() {
+  if (panning || zoom === 1) return;
+  panning = true;
+  requestAnimationFrame(() => {
+    panning = false;
+    if (!touch || !direct() || (touch.mode !== 'point' && touch.mode !== 'drag')) return;
+    const r = pad.getBoundingClientRect(), l = layout(), reach = 44;
+    const speed = (at, size) => at < reach ? (reach - at) / 4 : at > size - reach ? (size - reach - at) / 4 : 0;
+    const sx = speed(touch.x - r.left, r.width), sy = speed(touch.y - r.top, r.height);
+    if (!sx && !sy) return;
+    pan = { x: l.x + sx, y: l.y + sy };
+    const n = layout();
+    pan = { x: n.x, y: n.y };
+    if (n.x === l.x && n.y === l.y) return;
+    pointTo(touch.x, touch.y);
+    edgePan();
+  });
+}
+
+function touchEnd(e) {
+  e.preventDefault();
+  if (!touch) return;
+  if (e.targetTouches.length) { // one finger lifted: do not let the other one jump the pointer
+    if (touch.mode === 'zoom') grip(e.targetTouches);
+    if (touch.mode !== 'two') { touch.x = e.targetTouches[0].clientX; touch.y = e.targetTouches[0].clientY; }
+    return;
+  }
+  if (e.type === 'touchend' && (touch.mode === 'held' || touch.mode === 'point')) aim();
+  if (e.type === 'touchend' && touch.mode === 'two') aim2();
+  const g = touch; touch = null;
+  clearTimeout(g.hold); clearTimeout(g.aim);
+  flushNow();
+  if (ghost) setGhost(ghost.x, ghost.y); // let it fade now
+  if (g.mode === 'drag') return send({ t: 'button', b: 'left', d: false });
+  if (e.type === 'touchcancel') return;
+  const quick = performance.now() - g.start < 300;
+  if (g.mode === 'held') return click('right');
+  if (g.mode === 'point' && g.moved < 8) { click('left'); lastTap = { x: g.fromX, y: g.fromY, at: performance.now() }; }
+  if (g.mode === 'two' && quick && g.fingers === 2) click('right');
+}
+pad.addEventListener('touchend', touchEnd, { passive: false });
+pad.addEventListener('touchcancel', touchEnd, { passive: false });
+function click(b) { send({ t: 'click', b, m: takeMods() }); }
+
+const modeIcons = {
+  direct: '<svg viewBox="0 0 24 24"><path d="M9 11.5V5a1.7 1.7 0 0 1 3.4 0v5l5 1.1a2 2 0 0 1 1.6 2.3l-.7 4.1a3 3 0 0 1-3 2.5h-3.2a3 3 0 0 1-2.4-1.2L5.5 14.5a1.5 1.5 0 0 1 2.3-1.900z"/></svg>',
+  pad: '<svg viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 15h18M12 15v4"/></svg>',
+};
+function showMode() {
+  document.querySelectorAll('.padonly').forEach(b => b.hidden = settings.direct);
+  document.querySelectorAll('.directonly').forEach(b => b.hidden = !settings.direct);
+  zoomChanged();
+  $('mode').innerHTML = settings.direct ? modeIcons.direct : modeIcons.pad;
+  $('mode').setAttribute('aria-label', settings.direct ? 'Touch screen mode. Switch to touchpad' : 'Touchpad mode. Switch to touch screen');
+  $('hint').innerHTML = (settings.direct ? 'Tap to click. Slide to move the pointer.' : 'Drag to push the pointer, tap to click.') +
+    '<br>Hold and let go to right-click. Hold, then slide to drag.<br>Two fingers: slide to scroll, pinch to zoom.' +
+    (settings.direct ? '<br>Zoomed in, two fingers move the picture.' : '');
+}
+$('mode').onclick = () => {
+  const l = layout();
+  settings.direct = !settings.direct; pan = { x: l.x, y: l.y }; ghost = null;
+  save(); showMode(); draw();
+  $('hint').classList.remove('gone');
+  showStatus(settings.direct ? 'Touch screen' : 'Touchpad');
+};
+showMode();
+
+$('zoomin').onclick = () => { buzz(8); zoomTo(zoom * 1.6); };
+$('zoomout').onclick = () => { buzz(8); zoomTo(zoom / 1.6 < 1.15 ? 1 : zoom / 1.6); };
+$('zoomfit').onclick = () => { buzz(8); zoomTo(zoom > 1 ? 1 : 2.5); };
+
+// The strip scrolls the PC while two fingers are needed for moving the picture.
+let stripY = null;
+$('strip').addEventListener('touchstart', e => { e.preventDefault(); e.stopPropagation(); stripY = e.targetTouches[0].clientY; $('strip').classList.add('down'); }, { passive: false });
+$('strip').addEventListener('touchmove', e => { e.preventDefault(); e.stopPropagation(); const y = e.targetTouches[0].clientY; scrollY += (y - stripY) * 5; stripY = y; flush(); }, { passive: false });
+for (const t of ['touchend', 'touchcancel']) $('strip').addEventListener(t, e => { e.preventDefault(); e.stopPropagation(); $('strip').classList.remove('down'); }, { passive: false });
+
+// The button sits on the pad, so keep its touches away from the pad.
+$('other').addEventListener('touchstart', e => e.stopPropagation(), { passive: true });
+$('other').addEventListener('touchend', e => { e.stopPropagation(); e.preventDefault(); buzz(8); send({ t: 'screen' }); });
+$('other').onclick = () => send({ t: 'screen' });
+
+// Hold these to drag with another finger on the pad.
+for (const b of document.querySelectorAll('[data-b]')) {
+  const set = d => e => { e.preventDefault(); if (b.classList.contains('down') === d) return; b.classList.toggle('down', d); if (d) buzz(10); send({ t: 'button', b: b.dataset.b, d }); };
+  b.addEventListener('touchstart', set(true), { passive: false });
+  b.addEventListener('touchend', set(false), { passive: false });
+  b.addEventListener('touchcancel', set(false), { passive: false });
+}
+
+// ---- keyboard ----
+const mods = new Set();
+function takeMods() {
+  const m = [...mods];
+  mods.clear();
+  document.querySelectorAll('[data-mod]').forEach(b => b.classList.remove('on'));
+  return m;
+}
+function key(k, n) { send({ t: 'key', k, n: n || 1, m: takeMods() }); }
+
+// Android keyboards do not report keys, only changes to a text box. Watch a hidden
+// box and send the difference. The padding gives Backspace something to delete.
+const box = $('type'), PADDING = '\u00b7'.repeat(40);
+let before = PADDING;
+function resetBox() { box.value = before = PADDING; box.setSelectionRange(PADDING.length, PADDING.length); }
+box.addEventListener('input', e => {
+  const a = Array.from(before), b = Array.from(box.value);
+  let same = 0;
+  while (same < a.length && same < b.length && a[same] === b[same]) same++;
+  let gone = a.length - same;
+  const text = b.slice(same).join('');
+  if (same < PADDING.length) gone = Math.max(1, a.length - PADDING.length); // "delete word" ran into the padding
+  before = box.value;
+  if (gone) send({ t: 'key', k: 'Backspace', n: gone, m: text ? [] : takeMods() });
+  if (text) send({ t: 'text', s: text, m: takeMods() });
+  if (same < PADDING.length || text.includes('\n') || (before.length > 400 && !e.isComposing)) resetBox();
+});
+box.addEventListener('keydown', e => { // real keyboards attached to the phone
+  const map = { ArrowLeft: 'Left', ArrowRight: 'Right', ArrowUp: 'Up', ArrowDown: 'Down', Escape: 'Escape', Tab: 'Tab', Delete: 'Delete', Home: 'Home', End: 'End', PageUp: 'PageUp', PageDown: 'PageDown' };
+  const k = map[e.key] || (/^F\d+$/.test(e.key) ? e.key : null);
+  if (e.ctrlKey) mods.add('ctrl'); if (e.altKey) mods.add('alt'); if (e.shiftKey && k) mods.add('shift');
+  if (k) { e.preventDefault(); key(k); }
+  else if ((e.ctrlKey || e.altKey) && e.key.length === 1) { e.preventDefault(); send({ t: 'text', s: e.key.toLowerCase(), m: takeMods() }); }
+});
+let typing = false;
+function setTyping(on) {
+  typing = on;
+  $('keys').hidden = !on; $('kb').classList.toggle('on', on);
+  if (on) { $('more').hidden = true; $('menu').classList.remove('on'); resetBox(); box.focus({ preventScroll: true }); } else box.blur();
+}
+// Buttons must not take focus, or the phone's keyboard would close.
+document.querySelectorAll('.row').forEach(r => r.addEventListener('mousedown', e => e.preventDefault()));
+$('kb').onclick = () => setTyping(!typing);
+// Android's back gesture hides the keyboard without telling the page.
+let lastHeight = 0;
+addEventListener('resize', () => {
+  const h = innerHeight;
+  if (typing && lastHeight && h - lastHeight > 120) setTyping(false);
+  lastHeight = h;
+});
+
+function add(parent, label, act, name) {
+  const b = document.createElement('button');
+  b.textContent = label;
+  if (name) b.setAttribute('aria-label', name);
+  b.onclick = () => { buzz(8); act(b); };
+  $(parent).append(b);
+  return b;
+}
+for (const m of ['Ctrl', 'Alt', 'Shift', 'Win']) {
+  const id = m.toLowerCase();
+  add('keys', m, b => {
+    if (mods.has(id)) { mods.delete(id); b.classList.remove('on'); if (id === 'win') key('Win'); } // tap Win twice for Start
+    else { mods.add(id); b.classList.add('on'); }
+  }).dataset.mod = id;
+}
+for (const [l, k, n] of [['Esc', 'Escape'], ['Tab', 'Tab'], ['←', 'Left', 'Left'], ['↑', 'Up', 'Up'], ['↓', 'Down', 'Down'], ['→', 'Right', 'Right'], ['Del', 'Delete'], ['Home', 'Home'], ['End', 'End'], ['PgUp', 'PageUp'], ['PgDn', 'PageDown'], ['Ins', 'Insert']])
+  add('keys', l, () => key(k), n);
+
+const combo = (k, ...m) => () => send(k.length === 1 ? { t: 'text', s: k, m } : { t: 'key', k, n: 1, m });
+for (const [l, f] of [
+  ['Start', combo('Win')], ['Desktop', combo('d', 'win')], ['Switch app', combo('Tab', 'win')], ['Close', combo('F4', 'alt')],
+  ['Copy', combo('c', 'ctrl')], ['Paste', combo('v', 'ctrl')], ['Undo', combo('z', 'ctrl')], ['Select all', combo('a', 'ctrl')],
+  ['Files', combo('e', 'win')], ['Screenshot', combo('s', 'win', 'shift')], ['Task Manager', combo('Escape', 'ctrl', 'shift')], ['Middle click', () => click('middle')],
+]) add('shortcuts', l, f);
+for (const [l, k] of [['Mute', 'VolumeMute'], ['Volume −', 'VolumeDown'], ['Volume +', 'VolumeUp'], ['Previous', 'PrevTrack'], ['Play / pause', 'PlayPause'], ['Next', 'NextTrack']]) add('sound', l, combo(k));
+for (let i = 1; i <= 12; i++) add('fkeys', 'F' + i, () => key('F' + i));
+
+// ---- menu ----
+$('menu').onclick = () => {
+  if (typing) setTyping(false);
+  $('more').hidden = !$('more').hidden;
+  $('menu').classList.toggle('on', !$('more').hidden);
+};
+$('speed').value = settings.speed; $('speed').oninput = e => { settings.speed = +e.target.value; save(); };
+$('width').value = settings.width; $('width').onchange = e => { settings.width = +e.target.value; save(); sendView(); };
+$('view').checked = settings.view;
+$('view').onchange = e => { settings.view = e.target.checked; save(); if (!settings.view) { hasPicture = false; $('other').hidden = true; ghost = null; zoomChanged(); draw(); } sendView(); };
+$('fullrow').hidden = $('apk').hidden = inApp;
+$('full').onchange = e => { const p = e.target.checked ? document.documentElement.requestFullscreen() : document.fullscreenElement && document.exitFullscreen(); p && p.catch(() => {}); };
+document.addEventListener('fullscreenchange', () => $('full').checked = !!document.fullscreenElement);
+document.addEventListener('contextmenu', e => e.preventDefault());
+
+connect();
+</script>
+</body>
+</html>
