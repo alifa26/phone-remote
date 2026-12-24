@@ -7,6 +7,13 @@ Use an Android phone as the touch screen, mouse and keyboard of a Windows 10 or 
 >
 > Use it only on a private network where you trust every device. Do not use it on public, guest, school or office Wi-Fi, and never forward its port to the internet. Choose **Quit** from the tray icon when you are not using it.
 
+## Download
+
+- [**PhoneRemote.exe**](https://github.com/alifa26/phone-remote/raw/main/download/PhoneRemote.exe) for the PC. The Android app is inside it, so this is all you need.
+- [PhoneRemote.apk](https://github.com/alifa26/phone-remote/raw/main/download/PhoneRemote.apk), the Android app on its own.
+
+You are welcome to copy, change and share the code: see [Build](#build) and the [licence](#licence).
+
 ## Features
 
 - **Touch screen mode:** the pointer goes where you touch. **Touchpad mode:** the finger pushes the pointer.
@@ -19,7 +26,7 @@ Use an Android phone as the touch screen, mouse and keyboard of a Windows 10 or 
 
 ## Set up
 
-1. Get `PhoneRemote.exe` from the [Releases](../../releases) page, or [build it](#build).
+1. [Download](#download) `PhoneRemote.exe`, or [build it](#build).
 2. Put it somewhere permanent and open it. It is not signed by a known publisher, so Windows may warn you: choose **More info**, then **Run anyway**.
 3. If Windows Firewall asks, choose **Allow**.
 4. Scan the code on the page that opens. The remote starts in the phone's browser.
@@ -59,6 +66,7 @@ To disconnect, use **Disconnect** in the phone's menu, or **Disconnect the phone
 | Folder | What it holds |
 |---|---|
 | `windows/` | The PC program, in Go. `web/` has the phone and PC pages, `winres/` the icon and manifest |
+| `download/` | The ready-built program and Android app, version 1.2 |
 | `android/` | The Android app, in Java: it finds the PC and shows the phone page |
 
 **Only the PC program.** You need [Go](https://go.dev) (version in `windows/go.mod`). In `windows/`, on any system:
@@ -75,10 +83,10 @@ export SIGNING_PASS=choose-a-password
 ./build.sh
 ```
 
-The first build creates your own signing key, `android/signing.jks`. Keep it: Android only installs updates signed with the same key. Git ignores it.
+The first build creates your own signing key, `android/signing.jks`. Keep it: Android only installs updates signed with the same key. Git ignores it. An app you build has a different key from the one in `download/`, so uninstall that one from the phone first.
 
 Run the tests on Windows with `go test ./...` in `windows/`. After changing the icon or manifest, run [`go-winres make`](https://github.com/tc-hib/go-winres) there.
 
 ## Licence
 
-[MIT](LICENSE). Licences of the included software are in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).
+[MIT](LICENSE): anyone may use, copy, change and share this, as long as the licence text stays with it. Licences of the included software are in [THIRD_PARTY_LICENSES.md](THIRD_PARTY_LICENSES.md).

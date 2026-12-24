@@ -2,6 +2,8 @@
 *.exe
 *.apk
 *.idsig
+!download/PhoneRemote.exe
+!download/PhoneRemote.apk
 android/out/
 
 # Signing keys and passwords
