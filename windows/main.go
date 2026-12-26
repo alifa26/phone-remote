@@ -14,7 +14,7 @@ import (
 
 const (
 	appName   = "Phone Remote"
-	version   = "1.2"
+	version   = "1.3"
 	firstPort = 8765
 	lastPort  = 8774
 )

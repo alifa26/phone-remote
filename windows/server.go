@@ -145,17 +145,18 @@ func phoneCount() int {
 }
 
 type message struct {
-	T    string   `json:"t"`
-	X    float64  `json:"x"`
-	Y    float64  `json:"y"`
-	B    string   `json:"b"`
-	Down bool     `json:"d"`
-	N    int      `json:"n"`
-	K    string   `json:"k"`
-	S    string   `json:"s"`
-	M    []string `json:"m"`
-	On   bool     `json:"on"`
-	W    int      `json:"w"`
+	T    string       `json:"t"`
+	X    float64      `json:"x"`
+	Y    float64      `json:"y"`
+	B    string       `json:"b"`
+	Down bool         `json:"d"`
+	N    int          `json:"n"`
+	K    string       `json:"k"`
+	S    string       `json:"s"`
+	M    []string     `json:"m"`
+	P    [][4]float64 `json:"p"`
+	On   bool         `json:"on"`
+	W    int          `json:"w"`
 }
 
 func phoneSocket(w http.ResponseWriter, r *http.Request) {
@@ -168,17 +169,19 @@ func phoneSocket(w http.ResponseWriter, r *http.Request) {
 	ctx, cancel := context.WithCancel(r.Context())
 	defer cancel()
 
+	<-touchReady
 	c := &client{ws: ws, frames: make(chan []byte, maxInFlight), notes: make(chan []byte, 8), width: 1280, stale: true}
 	hub.Lock()
 	hub.clients[c] = true
 	name, _ := os.Hostname()
-	c.note(map[string]any{"t": "hi", "pc": name, "version": version, "blocked": hub.blocked})
+	c.note(map[string]any{"t": "hi", "pc": name, "version": version, "touch": touchWorks, "blocked": hub.blocked})
 	hub.Unlock()
 	defer func() {
 		hub.Lock()
 		delete(hub.clients, c)
 		left := len(hub.clients)
 		hub.Unlock()
+		fingers.calls <- fingers.liftAll
 		if left == 0 {
 			releaseAll() // never leave a button or key stuck down
 		}
@@ -249,6 +252,8 @@ func (c *client) handle(m message) {
 	switch m.T {
 	case "move":
 		moveMouse(m.X, m.Y)
+	case "touch":
+		c.touch(m.N, m.P)
 	case "at":
 		pointAt(m.N, m.X, m.Y)
 	case "screen":
@@ -257,6 +262,9 @@ func (c *client) handle(m message) {
 		mouseButton(m.B, m.Down)
 	case "click":
 		clickMouse(m.B, m.M)
+		if p, ok := cursorPos(); ok && m.B == "left" {
+			c.tapped(p)
+		}
 	case "scroll":
 		scroll(m.X, m.Y)
 	case "key":
@@ -364,6 +372,8 @@ func serve() (int, error) {
 	}()
 	go keepRunning("discovery", func() { answerDiscovery(port) })
 	go keepRunning("screen", captureLoop)
+	go keepRunning("touch", fingers.run)
+	go keepRunning("keyboard", watchFocus)
 	go keepRunning("awake", keepAwakeLoop)
 	return port, nil
 }

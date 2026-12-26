@@ -10,6 +10,7 @@ import android.view.View;
 import android.view.ViewGroup.LayoutParams;
 import android.view.WindowManager;
 import android.view.inputmethod.EditorInfo;
+import android.view.inputmethod.InputMethodManager;
 import android.text.InputType;
 import android.webkit.JavascriptInterface;
 import android.webkit.RenderProcessGoneDetail;
@@ -225,6 +226,9 @@ public class MainActivity extends Activity {
             public void lost() { runOnUiThread(MainActivity.this::searchAgain); }
 
             @JavascriptInterface
+            public void keyboard() { runOnUiThread(MainActivity.this::openKeyboard); }
+
+            @JavascriptInterface
             public void awake(boolean on) { runOnUiThread(() -> keepScreenOn(on)); }
         }, "PhoneApp");
         web.setWebViewClient(new WebViewClient() {
@@ -247,6 +251,14 @@ public class MainActivity extends Activity {
     private void keepScreenOn(boolean on) {
         if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+    }
+
+    /** Opens the keyboard for the page's text box, also when no finger asked for it just now. */
+    private void openKeyboard() {
+        if (web == null) return;
+        web.requestFocus();
+        InputMethodManager m = (InputMethodManager) getSystemService(INPUT_METHOD_SERVICE);
+        if (m != null) m.showSoftInput(web, 0);
     }
 
     private void searchAgain() {
