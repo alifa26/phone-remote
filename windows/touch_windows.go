@@ -80,7 +80,11 @@ func (f *toucher) run() {
 	runtime.LockOSThread()
 	defer runtime.UnlockOSThread()
 	const showFeedback = 1 // as the user has set it in Windows
-	r, _, err := pInitTouch.Call(maxTouches, showFeedback)
+	var r uintptr
+	err := pInitTouch.Find()
+	if err == nil {
+		r, _, err = pInitTouch.Call(maxTouches, showFeedback)
+	}
 	select {
 	case <-touchReady:
 	default:

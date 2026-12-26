@@ -16,7 +16,9 @@ You are welcome to copy, change and share the code: see [Build](#build) and the 
 
 ## Features
 
-- **Touch screen mode:** the pointer goes where you touch. **Touchpad mode:** the finger pushes the pointer.
+- **Real touch:** Windows receives real finger touches, so swiping, holding and pinching work as on a touch screen.
+- **Mouse mode**, where the pointer goes where you touch, and **touchpad mode**, where the finger pushes it.
+- The phone's keyboard opens by itself when you tap a text box on the PC.
 - Click, right-click, drag, scroll, and zoom in on the picture.
 - Typing in any language and with emoji, plus Ctrl, Alt, Shift, Win, arrow and function keys.
 - Buttons for common shortcuts, volume and media.
@@ -36,19 +38,23 @@ Turn on **Start with Windows** on the PC page to have it ready at every sign-in.
 
 ## Use
 
-The hand or touchpad button at the bottom switches modes.
+The button next to the zoom buttons changes the mode.
 
-| On the phone | Touch screen mode | Touchpad mode |
-|---|---|---|
-| Tap | Click where you tap | Click where the pointer is |
-| Slide | Pointer follows your finger | Push the pointer |
-| Hold, let go | Right-click | Right-click |
-| Hold, then slide | Drag or select | Drag or select |
-| Two-finger tap | Right-click | Right-click |
-| Two-finger slide | Scroll, or move the picture when zoomed in | Scroll |
-| Pinch | Zoom | Zoom |
+| On the phone | Touch mode | Mouse mode | Touchpad mode |
+|---|---|---|---|
+| Tap | Touch | Click where you tap | Click where the pointer is |
+| Slide | Swipe, usually scrolls | Pointer follows your finger | Push the pointer |
+| Hold, let go | Usually right-click | Right-click | Right-click |
+| Hold, then slide | Depends on the program | Drag or select | Drag or select |
+| Two-finger tap | Two-finger touch | Right-click | Right-click |
+| Two-finger slide | Two-finger touch | Scroll | Scroll |
+| Pinch | Zoom in the PC program, if it can | Zoom the phone's view | Zoom the phone's view |
 
-In touch screen mode the **−** and **+** buttons zoom too, and the strip on the right scrolls the PC while you are zoomed in.
+Touch mode is the default. Some older programs handle touch badly: use mouse mode for those, and for selecting text precisely.
+
+In touch and mouse mode, **−** and **+** zoom the phone's view. While it is zoomed in, two fingers move it. In mouse mode, the strip on the right then scrolls the PC.
+
+The phone's keyboard opens when you tap a text box, and closes when you tap elsewhere. Some programs do not tell Windows about their text boxes: use the keyboard button there. You can turn this off with **Open keyboard by itself** in the phone's menu.
 
 To disconnect, use **Disconnect** in the phone's menu, or **Disconnect the phone** on the PC page or tray icon. The phone can connect again at any time. To keep everyone out, quit Phone Remote on the PC.
 
@@ -66,7 +72,7 @@ To disconnect, use **Disconnect** in the phone's menu, or **Disconnect the phone
 | Folder | What it holds |
 |---|---|
 | `windows/` | The PC program, in Go. `web/` has the phone and PC pages, `winres/` the icon and manifest |
-| `download/` | The ready-built program and Android app, version 1.2 |
+| `download/` | The ready-built program and Android app, version 1.3 |
 | `android/` | The Android app, in Java: it finds the PC and shows the phone page |
 
 **Only the PC program.** You need [Go](https://go.dev) (version in `windows/go.mod`). In `windows/`, on any system:
@@ -85,7 +91,7 @@ export SIGNING_PASS=choose-a-password
 
 The first build creates your own signing key, `android/signing.jks`. Keep it: Android only installs updates signed with the same key. Git ignores it. An app you build has a different key from the one in `download/`, so uninstall that one from the phone first.
 
-Run the tests on Windows with `go test ./...` in `windows/`. After changing the icon or manifest, run [`go-winres make`](https://github.com/tc-hib/go-winres) there.
+Run the tests on Windows with `go test ./...` in `windows/`. With `PHONE_REMOTE_DESKTOP=1` set they also touch a real window. After changing the icon or manifest, run [`go-winres make`](https://github.com/tc-hib/go-winres) there.
 
 ## Licence
 
